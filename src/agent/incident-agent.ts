@@ -29,10 +29,13 @@ import type {
   IncidentSummary
 } from "../shared/types";
 import { MODEL } from "../workflow/diagnosis-workflow";
+import { dedupeStreamingBinding } from "./dedupe-ai-binding";
 import { chatSystemPrompt } from "./prompts";
 
 export const DEFAULT_TITLE = "New incident";
 const MIN_EVIDENCE_CHARS = 20;
+/** The chat tool only diagnoses messages that look like pasted evidence, not short questions. */
+const MIN_TOOL_EVIDENCE_CHARS = 150;
 
 type StartResult = { started: true; workflowId: string } | { started: false; reason: string };
 
@@ -108,7 +111,7 @@ export class IncidentAgent extends AIChatAgent<Env, IncidentState> {
     this.touch();
     await this.syncIndex();
 
-    const workersai = createWorkersAI({ binding: this.env.AI });
+    const workersai = createWorkersAI({ binding: dedupeStreamingBinding(this.env.AI) });
 
     const result = streamText({
       model: workersai(MODEL, { sessionAffinity: this.sessionAffinity }),
@@ -127,22 +130,34 @@ export class IncidentAgent extends AIChatAgent<Env, IncidentState> {
             "Start the multi-step diagnosis (classify issue → extract facts → rank fixes) on the " +
             "evidence in the user's latest message. Use when the user pastes logs, configs, " +
             "curl/dig/openssl output or error messages.",
-          inputSchema: z.object({
-            focus: z
-              .string()
-              .optional()
-              .describe("Optional note on what the user wants checked, in a few words")
-          }),
-          execute: async ({ focus }) => {
+          // No arguments on purpose: the evidence is the user's latest message, and
+          // Llama's streamed tool arguments are sometimes garbled (see repairToolCall).
+          inputSchema: z.object({}),
+          execute: async () => {
             const evidence = latestUserText(this.messages);
-            if (!evidence) return { started: false, reason: "No evidence found in the last message." };
-            const res = await this.beginDiagnosis({ input: evidence, context: focus });
+            if (evidence.length < MIN_TOOL_EVIDENCE_CHARS) {
+              return {
+                started: false,
+                reason:
+                  "The latest message is a question, not pasted logs or output. Do not call run_diagnosis; answer it directly."
+              };
+            }
+            const res = await this.beginDiagnosis({ input: evidence });
             return res.started
               ? { ...res, note: "Diagnosis running. Results will be posted in the chat when it finishes (about 20-60 seconds)." }
               : res;
           }
         })
       },
+      // run_diagnosis takes no input, so a malformed argument string is safe to replace.
+      repairToolCall: async ({ toolCall }) =>
+        toolCall.toolName === "run_diagnosis" ? { ...toolCall, input: "{}" } : null,
+      // Llama 3.3 calls any tool it is offered, so only offer run_diagnosis when the
+      // latest message is long enough to be pasted evidence rather than a question.
+      activeTools:
+        lastUserText.length >= MIN_TOOL_EVIDENCE_CHARS && !this.isDiagnosing()
+          ? ["run_diagnosis"]
+          : [],
       stopWhen: isStepCount(3),
       abortSignal: options?.abortSignal,
       temperature: 0.3

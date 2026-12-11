@@ -75,6 +75,8 @@ interface ToolPart {
 
 function ToolChip({ part }: { part: ToolPart }) {
   const name = part.type.replace(/^tool-/, "");
+  // A refused call (e.g. a question instead of evidence) is noise for the user.
+  if (part.state === "output-available" && part.output?.started === false) return null;
   let label = `Calling ${name}…`;
   if (part.state === "output-available") {
     label =

@@ -21,7 +21,8 @@ Guidance:
 - BGP, route leaks, traceroute anomalies, asymmetric routing → ROUTING_BGP.
 - Slowness without errors → PERFORMANCE.
 
-Also give a short, specific incident title in sentence case (max 70 chars, e.g. "Expired TLS cert on api.example.com"),
+Also give a short, specific incident title (max 70 chars, sentence case, acronyms like TLS/DNS/DNSSEC/LB
+in capitals, e.g. "Expired TLS cert on api.example.com", "502s from checkout pool after deploy"),
 any secondary categories that are clearly involved, a confidence from 0 to 1, and a one or two
 sentence rationale that cites the evidence. Reply with JSON only.`;
 

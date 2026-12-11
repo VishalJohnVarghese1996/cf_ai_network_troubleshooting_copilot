@@ -40,11 +40,13 @@ src/server.ts                       Worker entry: routeAgentRequest + class expo
 src/agent/incident-agent.ts         AIChatAgent: chat, tool, findings storage, workflow callbacks
 src/agent/incident-index.ts         Sidebar index agent
 src/agent/prompts.ts                System prompts (chat + each diagnosis step)
+src/agent/dedupe-ai-binding.ts      Fix for duplicated streamed tokens (see Notes)
 src/workflow/diagnosis-workflow.ts  classify → extract → rank workflow
 src/workflow/schemas.ts             JSON schemas + validators for LLM output
 src/shared/                         Types and markdown formatting shared by server and client
 src/client/                         React UI (sidebar, chat, workflow progress, findings panel)
 samples/                            Example incidents (expired TLS cert, DNSSEC SERVFAIL, LB 502s)
+test/                               Vitest unit tests (LLM output validation, SSE dedupe)
 ```
 
 ## Run locally
@@ -68,11 +70,13 @@ npm run deploy            # vite build && wrangler deploy
 
 This creates the Worker, both Durable Object classes (SQLite-backed, migration `v1`) and the `cf-ai-ntc-diagnosis` Workflow. The command prints the `*.workers.dev` URL.
 
-Other scripts: `npm run typecheck`, `npm run types` (regenerates `env.d.ts` after you change `wrangler.jsonc`).
+Other scripts: `npm test` (unit tests), `npm run typecheck`, `npm run types` (regenerates `env.d.ts` after you change `wrangler.jsonc`).
 
 ## Notes and limits
 
 - There is no authentication. Incident and workspace IDs are random UUIDs, which act as bearer links. Add Cloudflare Access before using real production data.
 - Input is truncated to about 24k characters (keeping the head and tail) to fit Llama 3.3's 24k-token context.
-- Workers AI JSON mode doesn't guarantee the output matches the schema. The schemas use `minItems`, and validation plus retries handle the rest.
+- Workers AI JSON mode doesn't guarantee the output matches the schema. Without `minItems`, Llama 3.3 often returned empty `facts`/`fixes` arrays. The schemas now require items, and zod validation plus step retries handle the rest.
+- When streaming Llama 3.3, Workers AI sends each event in both its native format (`response`) and the OpenAI format (`choices[].delta`). `workers-ai-provider` 4.0.1 reads both, which doubles every token and garbles tool-call arguments. `dedupeStreamingBinding()` wraps the AI binding and strips the duplicate fields.
+- Llama 3.3 calls any tool it's offered, even for simple questions. So `run_diagnosis` is only enabled when the latest message is long enough to be pasted evidence, and it takes no arguments (it diagnoses the latest message).
 - See [PROMPTS.md](PROMPTS.md) for the AI prompts used to build this project.
