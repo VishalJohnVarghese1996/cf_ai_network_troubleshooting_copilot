@@ -108,7 +108,7 @@ export function parseClassification(raw: unknown): Classification {
   const c = classificationSchema.parse(coerceJson(raw));
   return {
     ...c,
-    title: c.title || "Untitled incident",
+    title: c.title ? c.title[0].toUpperCase() + c.title.slice(1) : "Untitled incident",
     secondaryCategories: c.secondaryCategories.filter(
       (s) => s !== c.category && s !== "OTHER"
     )

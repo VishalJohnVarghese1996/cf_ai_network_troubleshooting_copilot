@@ -49,6 +49,10 @@ describe("parseClassification", () => {
     expect(c.secondaryCategories).toEqual(["DNS"]); // primary and OTHER removed
     expect(c.confidence).toBe(0.95);
   });
+  it("capitalises the first letter of the title", () => {
+    const c = parseClassification({ title: "hitting 502s from checkout pool", category: "LB", secondaryCategories: [], confidence: 0.9, rationale: "x" });
+    expect(c.title).toBe("Hitting 502s from checkout pool");
+  });
   it("falls back to a default title", () => {
     const c = parseClassification({ title: "", category: "DNS", secondaryCategories: [], confidence: 0.5, rationale: "x" });
     expect(c.title).toBe("Untitled incident");
