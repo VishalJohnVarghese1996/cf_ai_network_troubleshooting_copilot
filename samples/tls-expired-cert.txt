@@ -1,0 +1,21 @@
+$ curl -v https://api.shopfront.example.com/v1/health
+*   Trying 203.0.113.42:443...
+* Connected to api.shopfront.example.com (203.0.113.42) port 443 (#0)
+* ALPN: offers h2,http/1.1
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+* TLSv1.3 (OUT), TLS alert, certificate expired (557):
+* SSL certificate problem: certificate has expired
+* Closing connection 0
+curl: (60) SSL certificate problem: certificate has expired
+
+$ echo | openssl s_client -connect api.shopfront.example.com:443 -servername api.shopfront.example.com 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+subject=CN = api.shopfront.example.com
+issuer=C = US, O = Let's Encrypt, CN = R11
+notBefore=Aug 14 09:12:03 2026 GMT
+notAfter=Nov 12 09:12:02 2026 GMT
+
+# cert-manager logs (k8s, namespace ingress)
+E1112 03:00:14 controller.go:167] cert-manager/certificates-issuing "msg"="re-queuing item due to error processing" "error"="Get \"http://api.shopfront.example.com/.well-known/acme-challenge/x7Fq...\": dial tcp 203.0.113.42:80: i/o timeout" "key"="ingress/api-shopfront-tls"

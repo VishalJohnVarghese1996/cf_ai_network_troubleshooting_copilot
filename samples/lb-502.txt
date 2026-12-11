@@ -1,0 +1,25 @@
+Checkout is returning 502s for ~40% of requests since the 14:05 deploy.
+
+$ curl -sI https://shop.example.net/checkout
+HTTP/2 502
+date: Thu, 10 Dec 2026 14:22:31 GMT
+content-type: text/html
+server: cloudflare
+cf-ray: 8f1a2b3c4d5e6f70-LHR
+
+# nginx (origin load balancer) error.log
+2026/12/10 14:21:58 [error] 2211#2211: *88412 upstream prematurely closed connection while reading response header from upstream, client: 172.70.84.12, server: shop.example.net, request: "POST /checkout HTTP/1.1", upstream: "http://10.0.3.21:8080/checkout"
+2026/12/10 14:22:03 [error] 2211#2211: *88430 connect() failed (111: Connection refused) while connecting to upstream, client: 172.70.84.19, server: shop.example.net, request: "GET /checkout HTTP/1.1", upstream: "http://10.0.3.22:8080/checkout"
+
+# upstream config
+upstream checkout_pool {
+    server 10.0.3.20:8080;
+    server 10.0.3.21:8080;
+    server 10.0.3.22:8080;
+    keepalive 64;
+}
+proxy_read_timeout 5s;
+
+# app logs on 10.0.3.22
+14:05:47 checkout-svc v2.31.0 starting...
+14:05:49 FATAL: env var PAYMENTS_API_KEY not set, exiting
