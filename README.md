@@ -2,6 +2,8 @@
 
 An AI copilot for network incidents, built entirely on Cloudflare. Paste logs, configs or `curl` / `dig` / `openssl` output. A Cloudflare Workflow then **classifies** the issue (TLS, DNS, HTTP, load balancer, CDN, WAF, connectivity, BGP, performance), **extracts the key facts** and **suggests ranked fixes with reasoning**. Each incident is its own Durable Object, so its chat history and findings are saved and you can come back to it later.
 
+**Live demo:** https://cf-ai-network-troubleshooting-copilot.vishaljohnvarghese-mec.workers.dev (open it, click a sample, press **Diagnose**)
+
 | Requirement | Implementation |
 | --- | --- |
 | LLM | Workers AI, `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (streamed chat + JSON mode for workflow steps) |
